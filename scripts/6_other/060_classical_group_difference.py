@@ -35,6 +35,7 @@ print(f"Detected dataset: {dataset}")
 
 # get df_bursts and labels
 df_cultures = load_df_cultures(burst_extraction_params)
+df_cultures = df_cultures[df_cultures["n_bursts"] > 0]  # features need >= 1 burst
 df_cultures_reset = df_cultures.reset_index()
 df_bursts = load_df_bursts(burst_extraction_params)
 
