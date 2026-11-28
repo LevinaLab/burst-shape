@@ -1,8 +1,10 @@
 [project]
 name = "burst-shape"
-version = "0.1.0"
+version = "1.0.0"
 description = "Data-driven burst shape analysis for functional phenotyping of neuronal cultures"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = "==3.13.*"
 # Core deps: required by burst_shape modules everywhere (incl. the Dash web apps).
 dependencies = [
@@ -41,8 +43,16 @@ dev = [
     "pytest>=8.4.0",
     "ruff>=0.15",
 ]
+# Tooling to run notebooks/tutorial.ipynb (Jupyter + an interactive kernel).
+notebook = [
+    "ipykernel>=6.29",
+    "ipywidgets>=8.1",
+    "jupyterlab>=4.2",
+]
 
 [tool.uv]
+# `notebook` is opt-in (`uv sync --group notebook`) so the Jupyter stack is not
+# pulled into web/CI installs.
 default-groups = ["web", "analysis", "dev"]
 
 [build-system]
@@ -63,6 +73,10 @@ target-version = "py313"
 # Enable Pyflakes (F), pycodestyle (E, W), isort (I), and bugbear (B)
 select = ["E", "F", "W", "I", "B"] # "UP"
 # ignore = ["E203"] # black compatibility
+
+[tool.ruff.lint.per-file-ignores]
+# Figure notebooks: imports in later cells / after code
+"scripts/6_other/Fig_Suppl_*.ipynb" = ["E402"]
 
 [tool.ruff.format]
 quote-style = "double" # match black behavior

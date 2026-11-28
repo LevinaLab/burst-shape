@@ -1,6 +1,7 @@
 # folders
 data/
 results/
+figures/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -137,3 +138,10 @@ dmypy.json
 
 # macOS Finder noise
 .DS_Store
+
+# local archive
+scripts/_local_archive/
+
+# Syncthing
+.stfolder/
+.stignore

@@ -1,5 +1,7 @@
 # Data-driven burst shape analysis for functional phenotyping of neuronal cultures
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21035071.svg)](https://doi.org/10.5281/zenodo.21035071)
+
 corresponding to [Schäfer et al., 2025, bioRxiv: Data-driven burst shape analysis for functional phenotyping of neuronal cultures](https://doi.org/10.1101/2025.09.29.679256)
 
 ```
@@ -12,8 +14,20 @@ corresponding to [Schäfer et al., 2025, bioRxiv: Data-driven burst shape analys
 }
 ```
 
-# Tutorial
-`notebooks/tutorial.ipynb` walks you through the basic pipeline step-by-step.
+Code archived on Zenodo: [10.5281/zenodo.21035071](https://doi.org/10.5281/zenodo.21035071)
+
+# Quickstart
+To try the analysis locally, install [uv](https://docs.astral.sh/uv/) (see [Setup](#setup)), then from the repo root run:
+```bash
+uv sync --group notebook
+uv run jupyter lab notebooks/tutorial.ipynb
+```
+The [tutorial notebook](notebooks/tutorial.ipynb) automatically downloads the
+blocked-inhibition dataset ([Vinogradov et al., 2024](https://doi.org/10.1101/2024.08.21.608974))
+and walks you through the full pipeline step-by-step: burst detection, average
+burst shapes, spectral embedding, and XGBoost classification.
+
+Prefer not to install anything? Try the online tools below.
 
 # Online tools
 You can also try out the analysis pipeline without installing anything using the following online tools.
@@ -70,6 +84,12 @@ Then, from the repo root, run
 uv sync
 ```
 This creates a `.venv/` with Python 3.13, installs `burst_shape` editable, and pulls in every PEP 735 dependency group declared in `pyproject.toml` (`web`, `analysis`, `dev`). Activate the venv with `source .venv/bin/activate`, or prepend `uv run` to any command (e.g. `uv run pytest`, `uv run python scripts/...`).
+
+## Pre-commit hooks
+To enable the ruff format/lint hooks, run once after `uv sync`:
+```bash
+uv run pre-commit install
+```
 
 ## Deployment
 See [DEPLOY.md](DEPLOY.md) for how to build the Docker images and push the online tools to Google Cloud Run.

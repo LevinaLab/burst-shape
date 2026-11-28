@@ -15,7 +15,7 @@ burst_extraction_params_list = [
     "burst_dataset_hommersom_binary_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30",
     "burst_dataset_mossink_maxISIstart_100_maxISIb_50_minBdur_100_minIBI_500_n_bins_50_normalization_integral_min_length_30",
     "burst_dataset_wagenaar_n_bins_50_normalization_integral_min_length_30_min_firing_rate_3162_smoothing_kernel_4",
-    # "burst_dataset_kapucu_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_500_minSburst_100_n_bins_50_normalization_integral_min_length_30_min_firing_rate_316_smoothing_kernel_4",
+    # "burst_dataset_kapucu_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_500_minSburst_100_n_bins_50_normalization_integral_min_length_30_min_firing_rate_316_smoothing_kernel_4",  # noqa: E501
     # "burst_dataset_mossink_KS",
     # "burst_dataset_mossink_MELAS",
 ]
@@ -50,6 +50,19 @@ for burst_extraction_params in burst_extraction_params_list:
         }
     )
 
+    # individual stats
+    print(f"{dataset} statistics:")
+    match dataset:
+        case "mossink":
+            print(df_cultures.index.get_level_values("group").value_counts())
+        case "inhibblock":
+            print(df_cultures.index.get_level_values("drug_label").value_counts())
+        case "hommersom_binary":
+            print(df_cultures["group"].value_counts())
+        case "wagenaar":
+            print(df_cultures.index.get_level_values("batch").value_counts())
+    print("\n")
+
 df_statistics = pd.DataFrame(statistics_list)
 df_statistics["max_time_rounded"] = df_statistics["max_time"].round(0).astype(int)
 df_statistics["total_time"] = (
@@ -83,8 +96,8 @@ print(
         formatters={"dataset": lambda x: dataset_mapping.get(x, x)},
         header=[
             "Dataset",
-            "\#cultures",
-            "\#bursts",
+            r"\#cultures",
+            r"\#bursts",
             "Time (min)",
             "Total time (min)",
         ],
