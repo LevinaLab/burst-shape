@@ -1,4 +1,5 @@
 import os
+import re
 
 import numpy as np
 import pandas as pd
@@ -70,16 +71,30 @@ df = df[df.index.get_level_values("condition") != "test"]
 # 2) C60_1ÊM_Spont1 -> C60_Spont1  (and same for Spont2)
 df = df.rename(index=lambda x: x.replace("_1ÊM", ""), level="condition")
 
-# 3) remove all conditions with <=4 samples
-value_counts = df.reset_index()["condition"].value_counts()
-df = df[
-    df.index.get_level_values("condition").isin(value_counts[value_counts > 11].index)
-]
+# 3) split label into pharmacological condition and recording number, e.g.
+# "HighK_Gabazine_Spont2" -> ("HighK_Gabazine", 2), "Spont1" -> ("Spont", 1)
+df = df.reset_index()
+label_parts = df["condition"].str.extract(
+    r"^(?:(?P<pharm>.+)_)?Spont(?P<recording>\d+)$", flags=re.IGNORECASE
+)
+mask_unparsed = label_parts["recording"].isna()
+print("\nDropping labels that do not follow '<condition>_Spont<n>':")
+print(df.loc[mask_unparsed, "condition"].value_counts())
+df = df[~mask_unparsed]
+label_parts = label_parts[~mask_unparsed]
+df["condition"] = label_parts["pharm"].fillna("Spont")
+df["recording"] = label_parts["recording"].astype(int)
+df.set_index(["subject_id", "cut", "condition", "recording"], inplace=True)
+
+# 4) remove all (condition, recording) combinations with <=11 samples
+value_counts = df.groupby(level=["condition", "recording"]).size()
+keep = value_counts[value_counts > 11].index
+df = df[df.index.droplevel(["subject_id", "cut"]).isin(keep)]
 
 # print statistics of "condition" column
 print("\nAfter cleanup")
-print("Condition value counts:")
-print(df.reset_index()["condition"].value_counts())
+print("(condition, recording) value counts:")
+print(df.groupby(level=["condition", "recording"]).size())
 
 # save
 match DATA_SELECTION:

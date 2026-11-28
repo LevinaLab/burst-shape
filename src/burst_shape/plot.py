@@ -39,7 +39,7 @@ def savefig(fig, filename, file_format="svg", dpi=300, transparent=True):
 def get_cluster_colors(n_clusters):
     if n_clusters <= 7:
         austria_custom = met_brewer.met_brew("Austria", 7, brew_type="discrete")
-        # austria_custom = [austria_custom[i] for i in [1, 4, 6, 0, 2, 3, 5][:n_clusters]]
+        # austria_custom = [austria_custom[i] for i in [1, 4, 6, 0, 2, 3, 5][:n_clusters]]  # noqa: E501
         return austria_custom[:n_clusters]
     else:
         return met_brewer.met_brew("Austria", n_clusters, brew_type="continuous")
@@ -194,22 +194,11 @@ def get_hommersom_binary_colors():
 
 
 def get_human_slice_colors():
+    # keys are the pharmacological conditions (index level "condition")
     label_color_dict = {
-        "Spont1": "grey",
-        "Spont2": "black",
-        "HighK_Spont1": "orange",
-        "HighK_Spont2": "red",
-        "HighK_Gabazine_Spont1": "lightblue",
-        "HighK_Gabazine_Spont2": "blue",
-        "Gabazine_Spont1": "lightgreen",
-        "test": "lightgrey",
-        "C60_Spont1": "purple",
-        "C60_Spont2": "darkviolet",
-        "C602µM_Spont1": "purple",
-        "C60_2uM_Spont2": "darkviolet",
-        "LEV_100uM_Spont1": "pink",
-        "LEV_400uM_Spont1": "magenta",
-        "LEV_800uM_Spont1": "deeppink",
+        "Spont": "grey",
+        "HighK": "orange",
+        "HighK_Gabazine": "lightblue",
     }
     return label_color_dict
 

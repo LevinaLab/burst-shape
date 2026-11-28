@@ -39,15 +39,15 @@ cm = prepare_plotting()
 
 # parameters which clustering to plot
 burst_extraction_params = (
-    # "burst_dataset_wagenaar_n_bins_50_normalization_integral_min_length_30_min_firing_rate_3162_smoothing_kernel_4"
+    # "burst_dataset_wagenaar_n_bins_50_normalization_integral_min_length_30_min_firing_rate_3162_smoothing_kernel_4"  # noqa: E501
     # Revision: per-unit overlap + simultaneity (wagenaar)
     # "burst_dataset_wagenaar_maxISIstart_38_maxISIb_38_minSburst_0.85_n_bins_50_normalization_integral_min_length_30_min_firing_rate_3162_smoothing_kernel_4_algorithm_overlap_unit_threshold_0.2_n_units_total_59_network_rule_simultaneity_entourage_maxISI_None"  # noqa: E501
-    # "burst_dataset_kapucu_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_500_minSburst_100_n_bins_50_normalization_integral_min_length_30_min_firing_rate_316_smoothing_kernel_4"
-    # "burst_dataset_hommersom_test_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"
-    # "burst_dataset_inhibblock_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"
-    # "burst_dataset_hommersom_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"
-    # "burst_dataset_hommersom_binary_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"
-    # "burst_dataset_mossink_maxISIstart_100_maxISIb_50_minBdur_100_minIBI_500_n_bins_50_normalization_integral_min_length_30"
+    # "burst_dataset_kapucu_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_500_minSburst_100_n_bins_50_normalization_integral_min_length_30_min_firing_rate_316_smoothing_kernel_4"  # noqa: E501
+    # "burst_dataset_hommersom_test_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"  # noqa: E501
+    # "burst_dataset_inhibblock_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"  # noqa: E501
+    # "burst_dataset_hommersom_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"  # noqa: E501
+    # "burst_dataset_hommersom_binary_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"  # noqa: E501
+    # "burst_dataset_mossink_maxISIstart_100_maxISIb_50_minBdur_100_minIBI_500_n_bins_50_normalization_integral_min_length_30"  # noqa: E501
     # "burst_dataset_mossink_KS"
     "burst_dataset_human_slice_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"
 )
@@ -58,26 +58,7 @@ print(f"Detected dataset: {dataset}")
 df_bursts = load_df_bursts(burst_extraction_params)
 df_cultures = load_df_cultures(burst_extraction_params)
 
-# filter bursts
-df_cultures = df_cultures[
-    df_cultures.index.get_level_values(level="condition").isin(
-        [
-            "Spont1",
-            "HighK_Spont1",
-            "HighK_Gabazine_Spont1",
-            "Spont2",
-            "HighK_Spont2",
-            "HighK_Gabazine_Spont2",
-            # "C60_Spont2",
-        ]
-    )
-]
-df_cultures = df_cultures.rename(
-    index=lambda x: x.replace("Spont2", "Spont1"), level="condition"
-)
-df_bursts = df_bursts.rename(
-    index=lambda x: x.replace("Spont2", "Spont1"), level="condition"
-)
+# filter recordings with few bursts
 df_cultures = df_cultures[df_cultures["n_bursts"] >= 10]
 print(df_cultures.index.get_level_values(level="condition").value_counts())
 
@@ -163,7 +144,7 @@ if dataset != "wagenaar":
         bbox_to_anchor=(0.9, 1.2),
         handlelength=1,
     )
-    for line, text in zip(leg.get_lines(), leg.get_texts()):
+    for _line, text in zip(leg.get_lines(), leg.get_texts(), strict=False):
         if text.get_text() == "CACNA1A":
             text.set_fontstyle("italic")
 else:
@@ -210,9 +191,9 @@ match dataset:
     case "human_slice":
         kwargs = {"linestyle": "--", "linewidth": 1}
         peaks_dict = {
-            "HighK_Gabazine_Spont1": 14.117647,
-            "HighK_Spont1": 11.969697,
-            "Spont1": 14.000000,
+            "HighK_Gabazine": 14.117647,
+            "HighK": 11.969697,
+            "Spont": 14.000000,
         }
         for condition_, peak in peaks_dict.items():
             ax.axvline(

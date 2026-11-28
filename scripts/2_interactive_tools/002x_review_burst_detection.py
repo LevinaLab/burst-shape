@@ -137,10 +137,10 @@ match dataset:
         rows_title = "Batch"
         columns_title = "Well"
     case "human_slice":
-        pivot_index = ["subject_id", "cut"]
-        pivot_columns = "condition"
-        rows_title = "Subject ID | Cut"
-        columns_title = "Condition"
+        pivot_index = ["subject_id", "cut", "condition"]
+        pivot_columns = "recording"
+        rows_title = "Subject ID | Cut | Condition"
+        columns_title = "Recording"
     case _:
         index_cultures = df_cultures.index.names
         pivot_index = index_cultures[:-1]
