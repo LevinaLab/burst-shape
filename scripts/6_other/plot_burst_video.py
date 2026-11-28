@@ -11,13 +11,13 @@ import seaborn as sns
 from matplotlib import pyplot as plt
 from PIL import Image
 
-from src.folders import get_data_human_slice_folder, get_fig_folder
-from src.persistence import load_df_bursts, load_df_cultures
-from src.persistence.spike_times import get_spike_times_in_milliseconds
-from src.settings import get_dataset_from_burst_extraction_params
+from burst_shape.folders import get_data_human_slice_folder, get_fig_folder
+from burst_shape.persistence import load_df_bursts, load_df_cultures
+from burst_shape.persistence.spike_times import get_spike_times_in_milliseconds
+from burst_shape.settings import get_dataset_from_burst_extraction_params
 
 # %% parameters
-burst_extraction_params = "burst_dataset_human_slice_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"
+burst_extraction_params = "burst_dataset_human_slice_maxISIstart_20_maxISIb_20_minBdur_50_minIBI_100_minSburst_100_n_bins_50_normalization_integral_min_length_30"  # noqa: E501
 dataset = get_dataset_from_burst_extraction_params(burst_extraction_params)
 print(f"Detected dataset: {dataset}")
 
@@ -59,7 +59,9 @@ for idx_random in np.random.randint(0, len(test_gids), 10):
     print(f"gid: {test_gid}, coordinates: ({x}, {y})")
 
 print("Testing vectorized version:")
-test_gids_vectorized = df_cultures.at[df_cultures.index[0], 'gid'][np.random.randint(0, len(test_gids), 10)]
+test_gids_vectorized = df_cultures.at[df_cultures.index[0], 'gid'][
+    np.random.randint(0, len(test_gids), 10)
+]
 coordinates_vectorized = _gid_to_coordinates_vectorized(test_gids_vectorized)
 for gid, (x, y) in zip(test_gids_vectorized, coordinates_vectorized):
     print(f"gid: {gid}, coordinates: ({x}, {y})")"""
@@ -203,7 +205,7 @@ def _get_video_array(
     time_indices = np.searchsorted(time_bins, st) - 1
 
     video_array = np.zeros((16, 16, len(time_bins) - 1), dtype=int)
-    for (x, y), t_idx in zip(coordinates, time_indices):
+    for (x, y), t_idx in zip(coordinates, time_indices, strict=False):
         video_array[x, y, t_idx] += 1
 
     return video_array, time_bins - df_bursts.at[idx_burst, "start_orig"]
@@ -225,7 +227,7 @@ for t_idx in range(min(video_array.shape[2], 12)):
 
 # %% generate video with plotly
 # idx_burst_test = df_bursts.index[409]
-idx_burst_test = ("ID2519CT", "ID2519CT074", "Spont1", 7)
+idx_burst_test = ("ID2519CT", "ID2519CT082", "Spont", 1, 7)
 bin_size = 20
 offsets = (-20, 20)
 transition_speed = 300  # ms
@@ -302,7 +304,7 @@ images = []
 
 for i, frame in enumerate(fig.frames):
     # Apply frame updates to all traces
-    for trace, frame_trace in zip(fig.data, frame.data):
+    for trace, frame_trace in zip(fig.data, frame.data, strict=False):
         trace.update(frame_trace)
 
     # Update slider state
