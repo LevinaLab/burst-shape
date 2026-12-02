@@ -14,12 +14,14 @@ Recordings 1 and 2 of each condition are merged (bursts pooled).
      denominator: mean Wasserstein distance of the individual slice changes
    1 = all slices shift identically, ~0 = changes cancel out.
    Tested against sign-flip permutations.
-3) Descriptors, paired Wilcoxon per transition:
-   classical descriptors (van Hugte et al.) and burst shape features
+3) Descriptors: classical descriptors (van Hugte et al.) and burst shape features
    (relative peak time, activity at 80% of burst duration; as in 031b/037).
+4) Distribution measures of the average burst shape (center of mass, time of 50% of
+   spikes, spread, skewness, kurtosis, entropy) for all three conditions.
 
-Sign flips are done per subject (all slices of a subject flip together),
-because slices of the same subject are not independent.
+Slices of the same subject are not independent, so subjects are the independent unit:
+sign flips (parts 1, 2) are done per subject, and the paired tests (parts 3, 4) are
+Wilcoxon signed-rank tests on the subject means of the paired slice differences.
 """
 
 import itertools
@@ -32,8 +34,21 @@ import seaborn as sns
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
+from burst_shape.human_slice import (
+    CONDITIONS,
+    TISSUE_NAMES,
+    get_burst_groups,
+    get_relative_time,
+    get_tissue,
+)
 from burst_shape.persistence import load_burst_matrix, load_df_bursts, load_df_cultures
-from burst_shape.plot import get_group_colors, prepare_plotting, savefig
+from burst_shape.plot import (
+    format_p_value,
+    get_group_colors,
+    get_human_slice_tissue_colors,
+    prepare_plotting,
+    savefig,
+)
 from burst_shape.settings import get_dataset_from_burst_extraction_params
 from burst_shape.utils.classical_features import get_classical_features
 
@@ -44,24 +59,13 @@ dataset = get_dataset_from_burst_extraction_params(burst_extraction_params)
 assert dataset == "human_slice"
 
 min_n_bursts = 10  # per slice and condition, after merging recordings 1 and 2
-transitions = [("Spont", "HighK"), ("HighK", "HighK_Gabazine")]
+transitions = list(zip(CONDITIONS[:-1], CONDITIONS[1:], strict=True))
 n_permutations = 10000
 alpha = 0.05
 rng = np.random.default_rng(0)
 colors = get_group_colors(dataset)
+tissue_colors = get_human_slice_tissue_colors()
 key_levels = ["subject_id", "cut", "condition"]
-
-
-def _format_p(p):
-    if p < 0.001:
-        stars = "***"
-    elif p < 0.01:
-        stars = "**"
-    elif p < 0.05:
-        stars = "*"
-    else:
-        stars = ""
-    return f"p={p:.2g}{stars}"
 
 
 # %% load data and merge recordings 1 and 2
@@ -69,10 +73,8 @@ df_cultures = load_df_cultures(burst_extraction_params)
 df_bursts = load_df_bursts(burst_extraction_params, cv_params=None)
 burst_matrix = load_burst_matrix(burst_extraction_params)
 n_bins = burst_matrix.shape[1]
-x_rel = (np.arange(n_bins) + 0.5) / n_bins  # relative time within burst
-
-df_bursts_keys = df_bursts.index.to_frame(index=False)[key_levels]
-burst_groups = df_bursts_keys.groupby(key_levels).indices  # key -> burst row positions
+x_rel = get_relative_time(n_bins)
+burst_groups = get_burst_groups(df_bursts, levels=key_levels)
 df_slices = pd.DataFrame(
     {"n_bursts": df_cultures.groupby(level=key_levels)["n_bursts"].sum()}
 )
@@ -315,7 +317,9 @@ for ax, (before, after) in zip(axs, transitions, strict=True):
         label="Null (sign flips)",
     )
     ax.axvline(res["consistency_obs"], color="k", label="Observed")
-    ax.set_title(f"{before} $\\rightarrow$ {after}\n{_format_p(res['p_consistency'])}")
+    ax.set_title(
+        f"{before} $\\rightarrow$ {after}\n{format_p_value(res['p_consistency'])}"
+    )
     ax.set_xlabel("Consistency of shape change\n(Wasserstein)")
     sns.despine(ax=ax)
 axs[0].set_ylabel("Density")
@@ -327,75 +331,124 @@ savefig(
     file_format=["pdf", "svg"],
 )
 
-# %% part 3: descriptors, recordings 1 and 2 merged
+
+# %% parts 3 and 4: values per slice and condition (recordings 1 and 2 merged)
+def _shape_measures(shape):
+    """Measures of the average burst shape, treated as a distribution over relative
+    time in the burst. Except for rel_peak and activity_80%, they do not depend on the
+    position of the maximum, which is unreliable for flat shapes."""
+    weights = shape / shape.sum()
+    mean = (weights * x_rel).sum()
+    sd = np.sqrt((weights * (x_rel - mean) ** 2).sum())
+    nonzero = weights[weights > 0]
+    return {
+        "center_of_mass": mean,
+        "t50": np.interp(0.5, np.cumsum(weights), x_rel),
+        "sd": sd,
+        "skewness": (weights * (x_rel - mean) ** 3).sum() / sd**3,
+        "kurtosis": (weights * (x_rel - mean) ** 4).sum() / sd**4 - 3,
+        "entropy": -(nonzero * np.log(nonzero)).sum() / np.log(n_bins),
+        "rel_peak": (np.argmax(shape) + 0.5) / n_bins,  # as in 031b / 037
+        "activity_80%": shape[39],  # as in 031b / 037
+    }
+
+
+df_measures = pd.DataFrame(
+    [_shape_measures(shape) for shape in df_slices["avg_shape"]], index=df_slices.index
+)
+# classical descriptors per recording, averaged over recordings 1 and 2
 df_rec = df_cultures[df_cultures["n_bursts"] > 0].copy()
 df_rec, features_classical = get_classical_features(df_rec, df_bursts, dataset)
-# per-recording values, averaged over recordings 1 and 2 (only recordings with bursts)
-df_features = df_rec.groupby(level=key_levels)[features_classical].mean()
-# burst shape features as in 031b / 037, computed on the merged average shape
-df_features["rel_peak"] = df_slices["avg_shape"].apply(
-    lambda shape: (np.argmax(shape) + 0.5) / n_bins
+df_classical = (
+    df_rec.groupby(level=key_levels)[features_classical].mean().reindex(df_slices.index)
 )
-df_features["activity_80%"] = df_slices["avg_shape"].apply(lambda shape: shape[39])
-features_shape = ["rel_peak", "activity_80%"]
-df_features = df_features.loc[df_features.index.intersection(df_slices.index)]
-feature_labels = {
+labels = {
     "MFR": "Mean firing\nrate (Hz)",
     "BSR": "Burst spike\nrate (a.u.)",
     "NBR": "Burst rate\n(1/s)",
     "NBD": "Burst\nduration (ms)",
     "PRS": "Fraction of\nrandom spikes",
+    "center_of_mass": "Center of mass\n(rel. time)",
+    "t50": "Time of 50% of spikes\n(rel. time)",
+    "sd": "Spread (SD)\n(rel. time)",
+    "skewness": "Skewness\n(>0: early peak)",
+    "kurtosis": "Excess kurtosis\n(<0: flat)",
+    "entropy": "Entropy\n(1: completely flat)",
     "rel_peak": "Relative\npeak time",
     "activity_80%": "Activity at 80%\nof burst duration",
 }
 
 
-def _plot_paired_features(features, name):
-    """Slope plots: rows = transitions, columns = features."""
+def _paired_values(values, before, after):
+    """Values of all slices with both conditions, aligned by slice.
+
+    values: Series indexed by (subject_id, cut, condition).
+    """
+    values = values.unstack("condition")[[before, after]].dropna()
+    return values[before], values[after]
+
+
+def _paired_test(values_before, values_after, name=""):
+    """Paired Wilcoxon on subject level.
+
+    The paired differences (after - before) per slice are averaged per subject, and
+    the Wilcoxon signed-rank test is run on the subject means (each subject counts
+    once). The slice-level test is only printed (exploratory).
+    """
+    differences = values_after - values_before
+    subject_means = differences.groupby(level="subject_id").mean()
+    p_subjects = scipy.stats.wilcoxon(subject_means).pvalue
+    print(
+        f"{name:15s} median {values_before.median():.3g} -> "
+        f"{values_after.median():.3g} | subjects: increase in "
+        f"{(subject_means > 0).sum()}/{len(subject_means)}, p={p_subjects:.3g} | "
+        f"slices: increase in {(differences > 0).sum()}/{len(differences)}, "
+        f"p={scipy.stats.wilcoxon(differences).pvalue:.3g}"
+    )
+    return p_subjects
+
+
+def _color_ticklabels(ax, conditions):
+    for tick_label, condition in zip(ax.get_xticklabels(), conditions, strict=True):
+        tick_label.set_color(colors[condition])
+
+
+# %% part 3: slope plots per transition (rows) and descriptor (columns)
+def _plot_paired_features(df_values, name):
+    features = df_values.columns
     fig, axs = plt.subplots(
         len(transitions),
         len(features),
         figsize=(3.5 * cm * (len(features) + 1), 5 * cm * len(transitions)),
-        constrained_layout=True,
+        layout="constrained",
         squeeze=False,
     )
     for i_row, (before, after) in enumerate(transitions):
-        index = results[(before, after)]["index"]
-        for i_col, feature in enumerate(features):
-            ax = axs[i_row, i_col]
-            values_before = df_features.xs(before, level="condition").loc[
-                index, feature
-            ]
-            values_after = df_features.xs(after, level="condition").loc[index, feature]
-            test = scipy.stats.wilcoxon(values_before, values_after)
-            print(
-                f"{before} -> {after} {feature}: "
-                f"median before={values_before.median():.3g}, "
-                f"after={values_after.median():.3g}, "
-                f"median change={(values_after - values_before).median():+.3g}, "
-                f"n={len(index)}, p={test.pvalue:.2g}"
+        print(f"{before} -> {after}")
+        for ax, feature in zip(axs[i_row], features, strict=True):
+            values_before, values_after = _paired_values(
+                df_values[feature], before, after
             )
+            p = _paired_test(values_before, values_after, feature)
             for v_b, v_a in zip(values_before, values_after, strict=True):
                 ax.plot([0, 1], [v_b, v_a], color="grey", lw=0.5, alpha=0.7)
             ax.plot(
-                [0, 1],
-                [values_before.median(), values_after.median()],
-                color="k",
-                lw=2,
+                [0, 1], [values_before.median(), values_after.median()], color="k", lw=2
             )
             ax.set_xticks([0, 1])
             ax.set_xticklabels([before, after], rotation=30, ha="right")
-            for label, condition in zip(
-                ax.get_xticklabels(), [before, after], strict=True
-            ):
-                label.set_color(colors[condition])
+            _color_ticklabels(ax, [before, after])
             ax.set_xlim(-0.3, 1.3)
-            ax.set_title(_format_p(test.pvalue), fontsize="small")
-            ax.set_ylabel(feature_labels.get(feature, feature))
+            ax.set_title(format_p_value(p), fontsize="small")
+            ax.set_ylabel(labels[feature])
             sns.despine(ax=ax)
     fig.legend(
-        [Line2D([], [], color="grey", lw=0.5), Line2D([], [], color="k", lw=2)],
-        ["Individual slices", "Median"],
+        [
+            Line2D([], [], color="grey", lw=0.5),
+            Line2D([], [], color="k", lw=2),
+            Patch(fc="none", ec="none"),
+        ],
+        ["Individual slices", "Median", "p: paired Wilcoxon, subject level"],
         frameon=False,
         loc="outside right center",
     )
@@ -407,7 +460,116 @@ def _plot_paired_features(features, name):
     )
 
 
-print("\nClassical descriptors, paired Wilcoxon:")
-_plot_paired_features(features_classical, "features")
-print("\nBurst shape features, paired Wilcoxon:")
-_plot_paired_features(features_shape, "shape_features")
+print("\nClassical descriptors:")
+_plot_paired_features(df_classical, "features")
+print("\nBurst shape features:")
+_plot_paired_features(df_measures[["rel_peak", "activity_80%"]], "shape_features")
+
+# %% part 4: distribution measures, all three conditions
+print("\nShape distribution measures:")
+measures = list(df_measures.columns)
+fig, axs = plt.subplots(
+    2, int(np.ceil(len(measures) / 2)), figsize=(18 * cm, 12 * cm), layout="constrained"
+)
+for ax, measure in zip(axs.flat, measures, strict=True):
+    pairs = {
+        transition: _paired_values(df_measures[measure], *transition)
+        for transition in transitions
+    }
+    # boxes: distribution per condition of the slices in at least one transition
+    paired_slices = set().union(*(values.index for values, _ in pairs.values()))
+    box_data = []
+    for condition in CONDITIONS:
+        values = df_measures[measure].xs(condition, level="condition")
+        box_data.append(values[values.index.isin(paired_slices)].values)
+    boxes = ax.boxplot(
+        box_data,
+        positions=range(len(CONDITIONS)),
+        widths=0.5,
+        patch_artist=True,
+        showfliers=False,
+        medianprops={"color": "k", "lw": 1.5},
+        zorder=1,
+    )
+    for patch, condition in zip(boxes["boxes"], CONDITIONS, strict=True):
+        patch.set_facecolor(colors[condition])
+        patch.set_alpha(0.5)
+    # lines: individual slices, colored by tissue
+    for (before, after), (values_before, values_after) in pairs.items():
+        x_pair = [CONDITIONS.index(before), CONDITIONS.index(after)]
+        for (subject_id, cut), v_b in values_before.items():
+            ax.plot(
+                x_pair,
+                [v_b, values_after[(subject_id, cut)]],
+                color=tissue_colors[get_tissue(subject_id)],
+                lw=0.6,
+                alpha=0.7,
+                marker="o",
+                markersize=1.5,
+                zorder=2,
+            )
+    # paired test per transition, shown in a bracket above the boxes
+    y_low, y_high = ax.get_ylim()
+    y_range = y_high - y_low
+    y_bracket = y_high + 0.05 * y_range
+    for (before, after), (values_before, values_after) in pairs.items():
+        p = _paired_test(values_before, values_after, f"{measure} {before}->{after}")
+        x_before, x_after = CONDITIONS.index(before), CONDITIONS.index(after)
+        tick = 0.02 * y_range
+        ax.plot(
+            [x_before, x_before, x_after, x_after],
+            [y_bracket - tick, y_bracket, y_bracket, y_bracket - tick],
+            color="k",
+            lw=0.8,
+        )
+        ax.text(
+            (x_before + x_after) / 2,
+            y_bracket,
+            format_p_value(p),
+            ha="center",
+            va="bottom",
+            fontsize=6,
+        )
+    ax.set_ylim(y_low, y_high + 0.2 * y_range)
+    ax.set_xticks(range(len(CONDITIONS)))
+    ax.set_xticklabels(["Spont", "HighK", "HighK_\nGabazine"], fontsize=6)
+    _color_ticklabels(ax, CONDITIONS)
+    ax.set_ylabel(labels[measure], fontsize=7)
+    ax.tick_params(axis="y", labelsize=6)
+    sns.despine(ax=ax)
+
+no_handle = Patch(fc="none", ec="none")
+fig.legend(
+    [Line2D([], [], color=tissue_colors[t], lw=0.8) for t in tissue_colors]
+    + [Patch(fc="lightgrey", ec="k"), no_handle, no_handle, no_handle],
+    [f"Slice, {TISSUE_NAMES[t]} ({t})" for t in tissue_colors]
+    + [
+        "Distribution (box: quartiles)",
+        "p: paired Wilcoxon, subject level",
+        "*: p < 0.05",
+        "n.s.: p ≥ 0.1",
+    ],
+    loc="outside lower center",
+    ncols=3,  # columns: slices | distribution and test | significance
+    frameon=False,
+    fontsize=7,
+    handlelength=1.5,
+)
+n_paired = {
+    transition: _paired_values(df_measures["entropy"], *transition)[0].index
+    for transition in transitions
+}
+fig.suptitle(
+    ", ".join(
+        f"{before} $\\rightarrow$ {after}: {len(index)} slices from "
+        f"{index.get_level_values('subject_id').nunique()} subjects"
+        for (before, after), index in n_paired.items()
+    ),
+    fontsize=7,
+)
+fig.show()
+savefig(
+    fig,
+    f"{dataset}_paired_condition_change_shape_measures_min_n_bursts_{min_n_bursts}",
+    file_format=["pdf", "svg"],
+)

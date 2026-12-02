@@ -25,6 +25,17 @@ def prepare_plotting():
     return cm
 
 
+# Helvetica is only available in regular weight, so bold text uses Arial
+BOLD_FONT = {"fontweight": "bold", "fontfamily": "Arial"}
+
+
+def format_p_value(p, alpha=0.05, ns_threshold=0.1):
+    """'n.s.' for p >= ns_threshold, otherwise the p-value; '*' for p < alpha."""
+    if p >= ns_threshold:
+        return "n.s."
+    return f"p={p:.2g}" + ("*" if p < alpha else "")
+
+
 def savefig(fig, filename, file_format="svg", dpi=300, transparent=True):
     if not isinstance(file_format, Iterable):
         file_format = [file_format]
@@ -201,6 +212,11 @@ def get_human_slice_colors():
         "HighK_Gabazine": "lightblue",
     }
     return label_color_dict
+
+
+def get_human_slice_tissue_colors():
+    # keys are the tissue origins encoded in the subject ID: tumor (CT), epilepsy (CE)
+    return {"CT": "#7b3294", "CE": "#01665e"}
 
 
 def label_sig_diff(
