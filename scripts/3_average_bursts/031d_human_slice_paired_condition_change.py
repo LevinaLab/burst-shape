@@ -296,7 +296,7 @@ fig.show()
 savefig(
     fig,
     f"{dataset}_paired_condition_change_shape_min_n_bursts_{min_n_bursts}",
-    file_format=["pdf", "svg"],
+    file_format=["pdf", "svg", "png"],
 )
 
 # %% plot part 2: consistency of direction
@@ -328,7 +328,7 @@ fig.show()
 savefig(
     fig,
     f"{dataset}_paired_condition_change_consistency_min_n_bursts_{min_n_bursts}",
-    file_format=["pdf", "svg"],
+    file_format=["pdf", "svg", "png"],
 )
 
 
@@ -456,7 +456,7 @@ def _plot_paired_features(df_values, name):
     savefig(
         fig,
         f"{dataset}_paired_condition_change_{name}_min_n_bursts_{min_n_bursts}",
-        file_format=["pdf", "svg"],
+        file_format=["pdf", "svg", "png"],
     )
 
 
@@ -571,5 +571,5 @@ fig.show()
 savefig(
     fig,
     f"{dataset}_paired_condition_change_shape_measures_min_n_bursts_{min_n_bursts}",
-    file_format=["pdf", "svg"],
+    file_format=["pdf", "svg", "png"],
 )
